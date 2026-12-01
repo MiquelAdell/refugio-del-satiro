@@ -6,7 +6,7 @@ Each static content-mirror page needs:
   2. A ``data-gs-header`` attribute on the original Google Sites ``<header>``
      element so the bundle's CSS can hide it without depending on obfuscated
      class names.
-  3. A ``<script src="/_assets/site-shell.js" defer>`` tag before ``</body>``
+  3. A ``<script src="/_assets/site-shell.js?v=2" defer>`` tag before ``</body>``
      that loads the IIFE bundle.
   4. A ``<link rel="icon" href="/ludoteca/favicon.png">`` replacing any Google
      Sites icon links, so the tab icon matches the app's own favicon.
@@ -20,7 +20,9 @@ from __future__ import annotations
 
 from bs4 import BeautifulSoup, Tag
 
-_SCRIPT_SRC = "/_assets/site-shell.js"
+_SCRIPT_PATH = "/_assets/site-shell.js"
+# Change the URL once to bypass older browsers' immutable cached copies.
+_SCRIPT_SRC = f"{_SCRIPT_PATH}?v=2"
 _MOUNT_ID = "site-shell-root"
 _FAVICON_HREF = "/ludoteca/favicon.png"
 
@@ -43,11 +45,12 @@ def inject_site_shell(soup: BeautifulSoup) -> None:
         body.insert(0, mount_div)
 
     # 3. Append the script tag before </body> (idempotent).
-    already_injected = any(
-        isinstance(tag, Tag) and tag.get("src") == _SCRIPT_SRC
-        for tag in body.find_all("script")
+    script_tag = body.find(
+        "script", src=lambda src: src and src.partition("?")[0] == _SCRIPT_PATH
     )
-    if not already_injected:
+    if isinstance(script_tag, Tag):
+        script_tag["src"] = _SCRIPT_SRC
+    else:
         script_tag = soup.new_tag("script", src=_SCRIPT_SRC, defer="")
         body.append(script_tag)
 

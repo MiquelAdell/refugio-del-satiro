@@ -56,6 +56,12 @@ Every page is wrapped in a minimal shell (`scraper/template.py`) that loads
 `<main class="content-page">`. The shell is deliberately bare — the real
 nav/footer get layered in later by the React app / site-wide templates.
 
+Google Sites disclosure cards keep their original markup and CSS, but the
+Sites runtime that normally handles them is stripped. The local site-shell
+bundle restores card toggling for the existing header image/text and the
+expand/collapse controls, including keyboard activation. This works on future
+cards added by a content sync without changing the generated HTML.
+
 ## How it works
 
 `orchestrator.run()` ties the pipeline together:
@@ -73,11 +79,10 @@ nav/footer get layered in later by the React app / site-wide templates.
 2. **Fetch** (`fetcher.py`). `httpx.AsyncClient` with exponential-backoff
    retries on 5xx / network errors. No HTTP/2 (h2 not in deps; Sites serves
    fast enough over HTTP/1.1 for 19 pages).
-3. **Strip** (`stripper.py`). Locate `div[jsname="ZBtY8b"]` — the Sites
-   content shell — and keep only its subtree. Remove chrome leftovers
-   (scripts, gstatic font links, Report-abuse widgets) defensively from
-   inside that subtree. Return the inner HTML plus the set of referenced
-   image URLs.
+3. **Strip** (`stripper.py`). Check that `div[jsname="ZBtY8b"]` — the Sites
+   content shell — exists, then remove scripts and `noscript` elements from
+   the full document. Keep the remaining page markup and styles, and collect
+   the referenced image URLs.
 4. **Rehost assets** (`asset_fetcher.py`). For each image URL pointing at
    `googleusercontent.com`, `ggpht.com`, or Google Sites'
    `sitesv-images-rt` endpoint, download once, save as
@@ -139,24 +144,19 @@ if Sites changes it again.
 
 ## Known gotchas
 
-- **Every run writes all 19 pages.** Sites' inline scripts embed per-request
-  timestamps (`DOCS_timing`, `WIZ_global_data`, session tokens). They're
-  preserved verbatim because they drive Sites' JS runtime — including the
-  nav menu — so every scrape produces byte-different HTML even when the
-  real content is unchanged. You'll see a diff every time you run the CLI;
-  only commit when the meaningful parts (text, images, layout) actually
-  changed. A future improvement would normalize those specific fields
-  before hashing.
+- **Runs can produce diffs without editorial changes.** Source markup includes
+  per-request metadata that may change between fetches. Review the content
+  before committing a scrape; the Google Sites scripts themselves are removed.
 - **Per-request image URLs.** Google Sites rotates `googleusercontent.com`
   URLs per fetch. We content-address assets so the files-on-disk set is
   stable across runs — image filenames only change when the image bytes do.
-- **Calendar iframe + Google JS.** `/calendario` embeds Google Calendar,
-  and every page loads Sites' runtime from `gstatic.com`. Loading the
-  mirror hits Google on every view. The Sites-provided cookie banner is
-  preserved (JS-injected) so the GDPR story is the same as the live site.
-- **Nav menu is Sites' JS.** We keep Sites' scripts intact so the header
-  nav, dropdowns, hamburger, and cookie banner all work identically to
-  the live site. If Google changes their runtime, our nav changes with it.
+- **Calendar iframe and Google styles.** `/calendario` embeds Google Calendar,
+  which remains an external embed. Google Fonts and the Sites stylesheet are
+  also retained, so those resources are requested from Google when a page loads.
+- **Local navigation and disclosure behavior.** Google Sites scripts are
+  removed because their runtime can send visitors back to the upstream site.
+  The local site-shell provides navigation, and its embedded bundle restores
+  expand/collapse behavior for mirrored disclosure cards.
 - **Deletion guard.** If more than 50 % of previously mirrored pages would
   disappear in a single run, the writer aborts. Pass
   `python -m scraper run --force-delete` to override — e.g. if Sites

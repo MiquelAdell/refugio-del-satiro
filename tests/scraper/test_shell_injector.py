@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 
 from scraper.shell_injector import inject_site_shell
 
-_SCRIPT_SRC = "/_assets/site-shell.js"
+_SCRIPT_SRC = "/_assets/site-shell.js?v=2"
 _MOUNT_ID = "site-shell-root"
 _FAVICON_HREF = "/ludoteca/favicon.png"
 
@@ -58,6 +58,13 @@ class TestInjectSiteShell:
         inject_site_shell(soup)
         scripts = soup.find_all("script", src=_SCRIPT_SRC)
         assert len(scripts) == 1
+
+    def test_updates_existing_script_url_to_bypass_old_caches(self) -> None:
+        soup = _make_soup(
+            body_content='<script src="/_assets/site-shell.js" defer></script>',
+        )
+        inject_site_shell(soup)
+        assert [tag.get("src") for tag in soup.find_all("script")] == [_SCRIPT_SRC]
 
     def test_no_header_element_does_not_crash(self) -> None:
         soup = _make_soup(body_content="<main>no header here</main>")
