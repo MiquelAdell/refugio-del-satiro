@@ -52,6 +52,7 @@ support address prefilled and retains a visible `mailto:` fallback link.
 
 Everything else under `/` is mirrored from the club's Google Sites site by a
 small scraper (see `scraper/`) and served as static files by Caddy.
+Expandable cards work with a mouse, touch, or keyboard on mirrored pages.
 
 ## Tech Stack
 

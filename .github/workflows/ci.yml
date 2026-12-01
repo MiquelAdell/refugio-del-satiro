@@ -35,7 +35,8 @@ jobs:
       - run: pytest tests/
 
   smoke:
-    runs-on: ubuntu-latest
+    # Playwright 1.60 supports Ubuntu 24.04, while ubuntu-latest now uses 26.04.
+    runs-on: ubuntu-24.04
     needs: [frontend, backend]
     steps:
       - uses: actions/checkout@v4
